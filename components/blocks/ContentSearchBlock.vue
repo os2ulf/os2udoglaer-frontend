@@ -9,6 +9,10 @@ import LeafletMap from '~/components/globals/map/LeafletMap.client.vue';
 const id = `search-block-${useId()}`;
 
 const props = defineProps({
+  language: {
+    type: String,
+    default: 'da',
+  },
   blockData: {
     type: Object,
     required: true,
@@ -81,6 +85,8 @@ const datePickerLabel = ref(props.blockData?.exposed_filters?.period?.label);
 // keeps track of filters and handles adding/removing selected filters
 const selectedFiltersData = reactive([]);
 const lastInteractedFilterReference = ref({});
+const filtersRoot = ref<HTMLElement | null>(null);
+const focusFilter = useSearchFilterFocus(filtersRoot);
 
 const fetchViewResults = (map = false) => {
   const params = buildSearchParams({
@@ -111,6 +117,7 @@ const handleFilterChange = (
   hideFilterDropdown = false,
 ) => {
   if (hideFilterDropdown) {
+    void focusFilter(selectedFilterOption?.searchQueryUrlAlias);
     lastInteractedFilterReference.value = {
       isFilterDropdownOpen: false,
     };
@@ -328,6 +335,7 @@ watch(
 );
 
 const handleClearAllFilters = () => {
+  void focusFilter();
   selectedFiltersData.splice(0, selectedFiltersData.length);
   selectedPriceFilter.value = 'all';
   selectedGuaranteePartnerFilter.value = 'all';
@@ -619,7 +627,7 @@ onMounted(async () => {
 
       <div class="row">
         <div class="col-xs-12 col-sm-12 col-md-12" v-if="!isLoading">
-          <div class="search-block__filters-container">
+          <div ref="filtersRoot" class="search-block__filters-container">
             <div class="search-block__filters-container__inner">
               <div class="search-block__search-keyword">
                 <BaseInputFloatingLabel
@@ -665,7 +673,7 @@ onMounted(async () => {
               </ClientOnly>
             </div>
 
-            <div class="search-block__filters" v-if="!isLoadingPageResults">
+            <div class="search-block__filters" :aria-busy="isLoadingPageResults">
               <div
                 class="search-block__dropdown"
                 v-for="item in allSortingOptions"
@@ -680,6 +688,8 @@ onMounted(async () => {
               >
                 <div v-if="item.exposed_filter === 'period'">
                   <BaseDatePicker
+                    :language="language"
+                    :close-on-update="isLoadingPageResults"
                     @datepicker-value="handleDatePicker"
                     :startAndEndDates="{
                       startDate: datePickerStartDate,
@@ -690,6 +700,7 @@ onMounted(async () => {
                 </div>
 
                 <BaseSearchDropdown
+                  :language="language"
                   v-else
                   @dropdown-value="handleFilterChange"
                   :allFilters="item"
@@ -788,10 +799,6 @@ onMounted(async () => {
               </div>
             </div>
 
-            <div v-else class="search-block__skeleton">
-              <BaseLoading />
-            </div>
-
             <!-- chips -->
             <div
               class="search-block__chips"
@@ -833,6 +840,7 @@ onMounted(async () => {
               <div class="search-block__sorting">
                 <ClientOnly>
                   <BaseSearchSorting
+                    :language="language"
                     @sorting-value="handleSortingChange"
                     :sortingFilterData="pageSortingOptions"
                     :isLoading="isLoadingPageResults"

@@ -3,6 +3,8 @@
 import { useId } from 'vue';
 import { createPopper } from '@popperjs/core';
 import { da } from 'date-fns/locale/da';
+import { enGB } from 'date-fns/locale/en-GB';
+import { filterAccessibleLabel } from '~/utils/filterAccessibleLabel';
 
 const id = `datepicker-${useId()}`;
 
@@ -11,12 +13,28 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  language: {
+    type: String,
+    default: 'da',
+  },
+  closeOnUpdate: {
+    type: Boolean,
+    default: false,
+  },
   filterName: {
     type: String,
     default: 'Kalender',
   },
 });
 
+const root = ref<HTMLElement | null>(null);
+const selector = ref<HTMLButtonElement | null>(null);
+const accessibleLabel = computed(() =>
+  filterAccessibleLabel(props.filterName, props.language),
+);
+const locale = computed(() =>
+  props.language.toLowerCase().startsWith('da') ? da : enGB,
+);
 const datepicker = ref();
 const date = ref();
 let popperInstance = null;
@@ -33,13 +51,39 @@ const handleDateChange = (newDate: (Date | null)[] | null) => {
   }
 
   emit('datepickerValue', newDate);
-  setTimeout(() => {
-    showDatepicker.value = false;
-    destroyPopper();
-  }, 200);
+  closeDatepicker(root.value?.contains(document.activeElement));
 };
 
 const showDatepicker = ref(false);
+const closeDatepicker = (restoreFocus = false) => {
+  showDatepicker.value = false;
+  destroyPopper();
+  if (restoreFocus) selector.value?.focus();
+};
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (!showDatepicker.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeDatepicker(true);
+};
+
+const handleFocusOut = (event: FocusEvent) => {
+  if (
+    event.relatedTarget instanceof Node &&
+    !root.value?.contains(event.relatedTarget)
+  )
+    closeDatepicker();
+};
+
+const focusCalendar = async () => {
+  if (!showDatepicker.value) toggleDatepicker();
+  await nextTick();
+  datepicker.value?.$el
+    .querySelector('[tabindex="0"], button:not(:disabled)')
+    ?.focus();
+};
+
 const toggleDatepicker = () => {
   showDatepicker.value = !showDatepicker.value;
 
@@ -53,7 +97,7 @@ const toggleDatepicker = () => {
 };
 
 const initPopper = () => {
-  const triggerEl = document.getElementById(id);
+  const triggerEl = selector.value;
   const datePickerEl = datepicker.value?.$el;
 
   if (triggerEl && datePickerEl) {
@@ -99,7 +143,7 @@ const setDate = (dates: object) => {
 
     date.value = [startISO, endISO];
   } else {
-    return;
+    date.value = null;
   }
 };
 
@@ -110,33 +154,50 @@ const convertToISO = (dateString) => {
   return date.toISOString();
 };
 
-const handleClickOutside = (e) => {
-  if (!e.target.closest('.datepicker')) {
-    showDatepicker.value = false;
-    destroyPopper();
-  }
+const handleClickOutside = (event: PointerEvent) => {
+  if (event.target instanceof Node && !root.value?.contains(event.target))
+    closeDatepicker();
 };
 
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside);
+watch(
+  () => props.startAndEndDates,
+  (dates) => {
+    setDate(dates?.startDate && dates?.endDate ? dates : null);
+  },
+  { immediate: true, deep: true },
+);
 
-  if (
-    props.startAndEndDates.startDate &&
-    props.startAndEndDates.endDate !== ''
-  ) {
-    setDate(props.startAndEndDates);
-  }
-});
+watch(
+  () => props.closeOnUpdate,
+  (close) => {
+    if (close) closeDatepicker(root.value?.contains(document.activeElement));
+  },
+);
+
+onMounted(() => document.addEventListener('pointerdown', handleClickOutside));
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside);
+  document.removeEventListener('pointerdown', handleClickOutside);
   destroyPopper();
 });
 </script>
 
 <template>
-  <div class="datepicker" :id="id">
+  <div
+    ref="root"
+    class="datepicker"
+    :id="id"
+    @keydown.esc.capture="handleEscape"
+    @focusout="handleFocusOut"
+  >
     <button
+      ref="selector"
+      type="button"
+      data-filter-trigger="period"
+      :aria-label="accessibleLabel"
+      :aria-expanded="showDatepicker"
+      :aria-controls="showDatepicker ? `${id}-calendar` : undefined"
+      @keydown.down.prevent="focusCalendar"
       class="datepicker__trigger"
       :class="{ 'datepicker__trigger--active': showDatepicker }"
       @click="toggleDatepicker()"
@@ -145,28 +206,30 @@ onUnmounted(() => {
         class="datepicker__icon"
         :class="{ 'datepicker__icon--active': showDatepicker }"
         name="calendar"
+        aria-hidden="true"
         filled
       />
       <span>{{ filterName }}</span>
     </button>
 
-    <VueDatePicker
-      v-if="showDatepicker"
-      class="datepicker__component"
-      ref="datepicker"
-      v-model="date"
-      :locale="da"
-      :time-config="{ enableTimePicker: false }"
-      :formats="{ month: 'MMMM' }"
-      :range="{ partialRange: false }"
-      auto-apply
-      timezone="UTC"
-      inline
-      multi-calendars
-      :week-numbers="{ type: 'iso' }"
-      hide-offset-dates
-      @update:model-value="handleDateChange"
-    ></VueDatePicker>
+    <div v-if="showDatepicker" :id="`${id}-calendar`">
+      <VueDatePicker
+        class="datepicker__component"
+        ref="datepicker"
+        v-model="date"
+        :locale="locale"
+        :time-config="{ enableTimePicker: false }"
+        :formats="{ month: 'MMMM' }"
+        :range="{ partialRange: false }"
+        auto-apply
+        timezone="UTC"
+        inline
+        multi-calendars
+        :week-numbers="{ type: 'iso' }"
+        hide-offset-dates
+        @update:model-value="handleDateChange"
+      ></VueDatePicker>
+    </div>
   </div>
 </template>
 

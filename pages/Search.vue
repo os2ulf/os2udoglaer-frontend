@@ -5,6 +5,8 @@ definePageMeta({ key: (route) => route.path });
 
 const { sharedSearchKeyword } = useSharedSearchKeyword();
 
+// Matches the document language configured in nuxt.config.ts.
+const language = 'da';
 const searchApi = useSearchApi();
 const { readParams, writeParams, onParamsChange } = useSearchUrlState();
 let restoringUrl = false;
@@ -42,12 +44,15 @@ const isLoadingPageResults = ref(false);
 // keeps track of filters and handles adding/removing selected filters
 const selectedFiltersData = reactive([]);
 const lastInteractedFilterReference = ref({});
+const filtersRoot = ref<HTMLElement | null>(null);
+const focusFilter = useSearchFilterFocus(filtersRoot);
 
 const handleFilterChange = (
   selectedFilterOption: any,
   hideFilterDropdown = false,
 ) => {
   if (hideFilterDropdown) {
+    void focusFilter(selectedFilterOption?.searchQueryUrlAlias);
     lastInteractedFilterReference.value = {
       isFilterDropdownOpen: false,
     };
@@ -174,6 +179,7 @@ const handlePager = (page: number) => {
 };
 
 const handleClearAllFilters = () => {
+  void focusFilter();
   selectedFiltersData.splice(0, selectedFiltersData.length);
 
   lastInteractedFilterReference.value = {
@@ -235,11 +241,13 @@ const cleanEmptyFilters = () => {
   if (!allSortingOptions.value) return;
 
   for (const [key, filter] of Object.entries(allSortingOptions.value)) {
-    const typedFilter = filter as { items: Record<string, { count: number }> };
+    const typedFilter = filter as {
+      items: Record<string, { count: number; selected?: boolean }>;
+    };
 
     // Remove empty filter options
     for (const [key2, item] of Object.entries(typedFilter.items)) {
-      if (item.count === 0) {
+      if (item.count === 0 && !item.selected) {
         delete typedFilter.items[key2];
       }
     }
@@ -259,7 +267,7 @@ const cleanEmptyFilters = () => {
     <div class="container">
       <div class="row">
         <div class="col-xs-12 col-sm-12 col-md-12" v-if="!isLoading">
-          <div class="search__filters-container">
+          <div ref="filtersRoot" class="search__filters-container">
             <div class="search__search-keyword">
               <BaseInputFloatingLabel
                 v-model="searchKeyword"
@@ -270,22 +278,20 @@ const cleanEmptyFilters = () => {
               />
             </div>
 
-            <div class="search__filters" v-if="!isLoadingPageResults">
+            <div class="search__filters" :aria-busy="isLoadingPageResults">
               <div
                 class="search__dropdown"
                 v-for="item in allSortingOptions"
                 :key="item.facet_id || item.url_alias"
               >
                 <BaseSearchDropdown
+                  :language="language"
                   @dropdown-value="handleFilterChange"
                   :allFilters="item"
                   :last-interacted-filter-data="lastInteractedFilterReference"
                   :isLoading="isLoadingPageResults"
                 />
               </div>
-            </div>
-            <div v-else class="search__skeleton">
-              <BaseLoading />
             </div>
 
             <!-- chips -->

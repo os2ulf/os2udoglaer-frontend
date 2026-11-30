@@ -11,6 +11,10 @@ import LeafletMap from '~/components/globals/map/LeafletMap.client.vue';
 const id = `search-block-provider-${useId()}`;
 
 const props = defineProps({
+  language: {
+    type: String,
+    default: 'da',
+  },
   blockData: {
     type: Object,
     required: true,
@@ -54,6 +58,8 @@ const loadingMap = ref(false);
 // keeps track of filters and handles adding/removing selected filters
 const selectedFiltersData = reactive([]);
 const lastInteractedFilterReference = ref({});
+const filtersRoot = ref<HTMLElement | null>(null);
+const focusFilter = useSearchFilterFocus(filtersRoot);
 
 const fetchViewResults = (map = false) => {
   const params = buildSearchParams({
@@ -82,6 +88,7 @@ const handleFilterChange = (
   hideFilterDropdown = false,
 ) => {
   if (hideFilterDropdown) {
+    void focusFilter(selectedFilterOption?.searchQueryUrlAlias);
     lastInteractedFilterReference.value = {
       isFilterDropdownOpen: false,
     };
@@ -247,6 +254,7 @@ watch(
 );
 
 const handleClearAllFilters = () => {
+  void focusFilter();
   selectedFiltersData.splice(0, selectedFiltersData.length);
 
   lastInteractedFilterReference.value = {
@@ -390,7 +398,7 @@ onMounted(async () => {
 
       <div class="row">
         <div class="col-xs-12 col-sm-12 col-md-12" v-if="!isLoading">
-          <div class="search-block-provider__filters-container">
+          <div ref="filtersRoot" class="search-block-provider__filters-container">
             <div class="search-block-provider__filters-container__inner">
               <div class="search-block-provider__search-keyword">
                 <BaseInputFloatingLabel
@@ -438,7 +446,7 @@ onMounted(async () => {
                   ? 'search-block-provider__filters'
                   : ''
               "
-              v-if="!isLoadingPageResults"
+              :aria-busy="isLoadingPageResults"
             >
               <div
                 class="search-block-provider__dropdown"
@@ -453,6 +461,7 @@ onMounted(async () => {
               >
                 <ClientOnly>
                   <BaseSearchDropdown
+                    :language="language"
                     @dropdown-value="handleFilterChange"
                     :allFilters="item"
                     :last-interacted-filter-data="lastInteractedFilterReference"
@@ -498,9 +507,6 @@ onMounted(async () => {
                 </div>
               </button>
             </div>
-            <div v-else class="search-block-provider__skeleton">
-              <BaseLoading />
-            </div>
 
             <!-- chips -->
             <div
@@ -508,7 +514,8 @@ onMounted(async () => {
               v-if="selectedFiltersData.length > 0"
             >
               <TransitionGroup name="pan-right">
-                <div
+                <button
+                  type="button"
                   class="search-block-provider__chip"
                   v-for="item in selectedFiltersData"
                   :key="`${item.searchQueryUrlAlias}:${item.value}`"
@@ -519,7 +526,7 @@ onMounted(async () => {
                     name="close"
                   ></NuxtIcon>
                   <span>{{ item?.label }}</span>
-                </div>
+                </button>
               </TransitionGroup>
               <button
                 @click="handleClearAllFilters"
@@ -543,6 +550,7 @@ onMounted(async () => {
               <div class="search-block-provider__sorting">
                 <ClientOnly>
                   <BaseSearchSorting
+                    :language="language"
                     @sorting-value="handleSortingChange"
                     :sortingFilterData="pageSortingOptions"
                     :isLoading="isLoadingPageResults"
