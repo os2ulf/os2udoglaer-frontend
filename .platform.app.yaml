@@ -7,11 +7,11 @@ name: frontend
 # The runtime the application uses.
 # The build installs the exact patch from .nvmrc for both build and runtime.
 # Complete list of available runtimes: https://docs.platform.sh/create-apps/app-reference.html#types
-type: 'nodejs:24'
+type: 'nodejs:26'
 
 dependencies:
   nodejs:
-    n: '10.2.0'
+    n: '12.0.0'
 
 # The web key configures the web server running in front of your app.
 # More information: https://docs.platform.sh/create-apps/app-reference.html#web
