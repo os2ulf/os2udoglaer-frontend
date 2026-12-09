@@ -11,9 +11,9 @@ Run the actual form and sitemap handlers against
 
 ## Execution
 
-Use Node 24 and a separate copy of the project without `.env`, `.nuxt`, or
-`.output`, with installed dependencies. This avoids the active development
-server's build directory and keeps the test configuration local.
+Use the Node.js version specified in `.nvmrc` and a separate copy of the project
+without `.env`, `.nuxt`, or `.output`, with installed dependencies. This avoids
+the active development server's build directory and keeps the test configuration local.
 
 ```sh
 postman simulation run postman/simulations/application-form/application-form.sim.yaml --port 4900 --output ndjson --no-history
@@ -52,6 +52,9 @@ request events.
 2026-10-28: all six checks passed. The backend member served accepted submissions,
 the malformed JSON response, and both sitemap paths. Requests with missing or
 mismatched origins did not reach it.
+
+2026-12-09: the production build on Node.js 26.15.0 passed all six checks.
+The local backend received two submissions and two sitemap requests.
 <!-- end:observations -->
 
 ## What didn't work
