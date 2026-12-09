@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import L from 'leaflet';
-import 'leaflet.markercluster';
+import { MarkerClusterGroup } from 'leaflet.markercluster';
 import 'leaflet/dist/leaflet.css';
-import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import { normalizeMapViewport } from '~/utils/mapViewport';
 import type { MapViewport } from '~/utils/mapViewport';
@@ -32,7 +31,7 @@ const renderedViewport = shallowRef<MapViewport>();
 const activeMarkerId = ref<string>();
 const markersById = new Map<string, { layer: L.Marker; data: Marker }>();
 let map: L.Map | null = null;
-let markersLayer: L.MarkerClusterGroup | null = null;
+let markersLayer: MarkerClusterGroup | null = null;
 let selectedPopup: L.Popup | null = null;
 let restoringSelection = false;
 let disposed = false;
@@ -171,7 +170,7 @@ function initMap() {
     attribution: '&copy; OpenStreetMap contributors',
   }).addTo(map);
 
-  markersLayer = L.markerClusterGroup();
+  markersLayer = new MarkerClusterGroup();
   map.addLayer(markersLayer);
   selectedPopup = L.popup({ maxWidth: 250, offset: L.point(0, -40) });
   map.on('popupclose', handlePopupClose);

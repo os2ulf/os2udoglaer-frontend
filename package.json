@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.22.3 <25"
+    "node": ">=26.15.0 <27"
   },
   "scripts": {
     "typecheck": "nuxt prepare && tsc --noEmit",
@@ -23,56 +23,60 @@
   "devDependencies": {
     "@csstools/postcss-global-data": "^4.0.0",
     "@nuxt/eslint": "~1.17.0",
-    "@types/leaflet": "^1.9.20",
-    "@types/node": "^24.19.2",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@types/leaflet": "^1.9.23",
+    "@types/leaflet.markercluster": "^1.5.6",
+    "@types/node": "^26.6.11",
     "cross-env": "^10.1.0",
     "crossws": "^0.4.17",
-    "eslint": "^10.13.0",
-    "eslint-plugin-vue": "^10.12.0",
-    "nuxt": "^4.6.3",
-    "postcss-custom-media": "^12.0.1",
-    "postcss-html": "^2.0.0",
+    "deepmerge": "file:vendor/deepmerge",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "nuxt": "^4.7.1",
+    "postcss-custom-media": "^12.0.4",
+    "postcss-html": "^2.0.1",
     "postcss-import": "^17.0.1",
     "postcss-inline-media": "^1.5.0",
     "postcss-nested": "^9.0.1",
-    "postcss-preset-env": "^11.3.0",
+    "postcss-preset-env": "^11.6.3",
     "postcss-reporter": "^7.1.0",
-    "prettier": "3.9.10",
-    "stylelint": "^17.16.0",
-    "stylelint-config-recommended": "^18.0.0",
+    "prettier": "3.10.2",
+    "stylelint": "^18.2.0",
+    "stylelint-config-recommended": "^19.1.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-cli": "npm:typescript@^7.0.2",
     "vite-plugin-compression": "^0.5.1",
-    "vue-eslint-parser": "^10.4.1",
-    "deepmerge": "file:vendor/deepmerge"
+    "vue-eslint-parser": "^10.5.1"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",
     "@popperjs/core": "^2.11.8",
-    "@vee-validate/i18n": "^4.7.3",
-    "@vee-validate/rules": "^4.7.3",
+    "@vee-validate/i18n": "^4.15.1",
+    "@vee-validate/rules": "^4.15.1",
     "@vue/devtools-api": "^8.2.1",
-    "@vuepic/vue-datepicker": "^14.0.0",
-    "axios": "^1.21.0",
+    "@vuepic/vue-datepicker": "^14.1.0",
+    "axios": "^1.22.0",
     "date-fns": "^4.4.0",
-    "fast-xml-parser": "^5.8.0",
+    "fast-xml-parser": "^5.12.1",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "leaflet.markercluster": "^2.0.0",
     "nuxt-icons": "^4.0.0",
     "pinia": "^4.1.0",
-    "swiper": "^14.3.0",
-    "uuid": "^14.0.0",
-    "vee-validate": "^4.7.3"
+    "swiper": "^14.5.0",
+    "uuid": "^14.0.3",
+    "vee-validate": "^4.15.1"
   },
   "overrides": {
-    "vue": "^3.5.44",
-    "deepmerge": "$deepmerge"
+    "vue": "^3.5.47",
+    "deepmerge": "$deepmerge",
+    "archiver": {
+      "readdir-glob": "^4.0.0"
+    },
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.1.5"
+    }
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "vue-demi@0.14.10": true,
-    "unrs-resolver@1.12.2": true,
-    "esbuild@0.27.2": true,
     "fsevents": false
   }
 }
