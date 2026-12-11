@@ -1,97 +1,164 @@
 <script setup lang="ts">
-// @ts-nocheck
-import { useId } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  useId,
+  watch,
+} from 'vue';
+import { filterAccessibleLabel } from '~/utils/filterAccessibleLabel';
 
-const props = defineProps({
-  allFilters: {
-    type: Object,
-  },
+type FilterOption = {
+  key: string;
+  value: string | number;
+  label: string;
+  count: number;
+  selected?: boolean;
+};
 
-  lastInteractedFilterData: {
-    type: Object,
+const props = withDefaults(
+  defineProps<{
+    allFilters: {
+      label: string;
+      url_alias: string;
+      items: FilterOption[] | Record<string, FilterOption>;
+    };
+    lastInteractedFilterData?: {
+      lastInteractedFilter?: string;
+      isFilterDropdownOpen?: boolean;
+    };
+    isLoading?: boolean;
+    language?: string;
+  }>(),
+  {
+    lastInteractedFilterData: () => ({}),
+    isLoading: false,
+    language: 'da',
   },
-
-  isLoading: {
-    type: Boolean,
-  },
-});
+);
 
 const id = `dropdown-${useId()}`;
 const emit = defineEmits(['dropdownValue']);
+const root = ref<HTMLElement | null>(null);
+const selector = ref<HTMLButtonElement | null>(null);
 const visible = ref(false);
-const filterLabel = ref(props.allFilters.label);
-const searchQueryUrlAlias = ref(props.allFilters.url_alias);
-const allFilterOptions = ref(Object.values(props.allFilters.items));
-const filteredOptions = ref([...allFilterOptions.value]);
+const filterLabel = computed(() => props.allFilters.label);
+const accessibleLabel = computed(() =>
+  filterAccessibleLabel(filterLabel.value, props.language),
+);
 const searchFilterOptionKeyword = ref('');
+const allFilterOptions = computed(() => Object.values(props.allFilters.items));
+const filteredOptions = computed(() =>
+  allFilterOptions.value.filter((item) =>
+    item.label
+      .toLowerCase()
+      .includes(searchFilterOptionKeyword.value.toLowerCase()),
+  ),
+);
 
-
-
-const computedLastInteractedFilterData = computed(() => {
-  return props.lastInteractedFilterData;
-});
+const close = (restoreFocus = false) => {
+  visible.value = false;
+  if (restoreFocus) selector.value?.focus();
+};
 
 const toggleDropdown = () => {
   visible.value = !visible.value;
 };
 
-const select = (item) => {
+const focusFirstOption = async () => {
+  visible.value = true;
+  await nextTick();
+  root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();
+};
+
+const select = (item: FilterOption, event: MouseEvent) => {
+  if (props.isLoading) {
+    event.preventDefault();
+    return;
+  }
   item.selected = !item.selected;
   emit('dropdownValue', {
     ...item,
-    searchQueryUrlAlias: searchQueryUrlAlias.value,
+    searchQueryUrlAlias: props.allFilters.url_alias,
     isDropdownOpen: true,
   });
 };
 
-const handleClickOutside = (e) => {
-  if (!e.target.closest(`#${id}`)) {
-    visible.value = false;
-  }
+const handlePointerOutside = (event: PointerEvent) => {
+  if (event.target instanceof Node && !root.value?.contains(event.target))
+    close();
 };
 
-const handleSearchingFilterOptions = () => {
-  if (searchFilterOptionKeyword.value) {
-    filteredOptions.value = allFilterOptions.value.filter((item) => {
-      return item.label
-        .toLowerCase()
-        .includes(searchFilterOptionKeyword.value.toLowerCase());
-    });
-  } else {
-    filteredOptions.value = [...allFilterOptions.value];
-  }
-};
-
-onBeforeMount(() => {
+const handleFocusOut = (event: FocusEvent) => {
   if (
-    computedLastInteractedFilterData.value.lastInteractedFilter ==
-      searchQueryUrlAlias.value &&
-    computedLastInteractedFilterData.value.isFilterDropdownOpen
+    event.relatedTarget instanceof Node &&
+    !root.value?.contains(event.relatedTarget)
+  )
+    close();
+};
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (!visible.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  close(true);
+};
+
+watch(
+  () => props.lastInteractedFilterData,
+  (state) => {
+    if (
+      !state.isFilterDropdownOpen ||
+      state.lastInteractedFilter !== props.allFilters.url_alias
+    )
+      close();
+  },
+);
+
+// Facet responses can remove or disable the focused option. Keep focus in this filter.
+watch(filteredOptions, async () => {
+  const focused = document.activeElement;
+  const wasInside =
+    focused instanceof HTMLInputElement && root.value?.contains(focused);
+  await nextTick();
+  if (
+    wasInside &&
+    (!focused.isConnected || focused.disabled) &&
+    (document.activeElement === document.body ||
+      document.activeElement === focused)
   ) {
-    visible.value = true;
+    selector.value?.focus();
   }
 });
 
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside);
-});
+onMounted(() => document.addEventListener('pointerdown', handlePointerOutside));
+onUnmounted(() =>
+  document.removeEventListener('pointerdown', handlePointerOutside),
+);
 </script>
 
 <template>
   <div
+    ref="root"
     :id="id"
     class="dropdown"
     :class="{ 'dropdown--focus': visible }"
+    @keydown.esc="handleEscape"
+    @focusout="handleFocusOut"
   >
     <button
+      ref="selector"
+      type="button"
       class="dropdown__selector"
       :class="{ 'dropdown__selector--border': visible }"
+      :data-filter-trigger="allFilters.url_alias"
+      :aria-label="accessibleLabel"
+      :aria-expanded="visible"
+      :aria-controls="`${id}-options`"
       @click="toggleDropdown"
-      aria-label="Filter dropdown"
+      @keydown.down.prevent="focusFirstOption"
     >
       <div class="dropdown__label">
         <span
@@ -102,77 +169,76 @@ onUnmounted(() => {
         <div
           class="dropdown__arrow"
           :class="{ dropdown__arrow__rotate: visible }"
+          aria-hidden="true"
         >
           <NuxtIcon name="chevron-down" filled />
         </div>
       </div>
     </button>
 
-    <TransitionGroup name="slide-top-dropdown">
+    <Transition name="slide-top-dropdown">
       <div
-        class="dropdown__list"
-        :class="{
-          dropdown__list__visible: visible,
-          dropdown__list__hidden: !visible,
-        }"
-        v-if="visible"
+        v-show="visible"
+        :id="`${id}-options`"
+        class="dropdown__list dropdown__list__visible"
+        :inert="!visible"
+        :aria-busy="isLoading"
         @click.stop
       >
-        <ul :class="isLoading ? 'dropdown__list--loading' : ''">
+        <ul :class="{ 'dropdown__list--loading': isLoading }">
           <li
             class="dropdown__search-wrapper"
-            v-if="Object.keys(allFilterOptions).length > 10"
+            v-if="allFilterOptions.length > 10"
           >
             <BaseInputFloatingLabel
               v-model="searchFilterOptionKeyword"
               type="text"
-              name="search"
+              :name="`${id}-search`"
               label="Søg"
               class="dropdown__search"
-              @input="handleSearchingFilterOptions"
             />
           </li>
-
-          <TransitionGroup name="list">
-            <li
-              class="dropdown__item"
-              v-for="item in filteredOptions"
-              :key="item"
+          <li
+            class="dropdown__item"
+            v-for="item in filteredOptions"
+            :key="item.value"
+          >
+            <label
+              class="dropdown__checkbox"
+              :class="{
+                'dropdown__checkbox--disabled':
+                  item.count === 0 && !item.selected,
+              }"
             >
-              <label
-                class="dropdown__checkbox"
-                :class="{ 'dropdown__checkbox--disabled': item.count === 0 }"
-                aria-label="Checkbox"
+              <input
+                type="checkbox"
+                :name="item.key"
+                :id="`${id}-${item.key}`"
+                @click="select(item, $event)"
+                :checked="item.selected"
+                :disabled="item.count === 0 && !item.selected"
+                :aria-disabled="
+                  isLoading || (item.count === 0 && !item.selected)
+                "
+              />
+              <span
+                class="dropdown__checkbox-label"
+                :class="{
+                  'dropdown__checkbox-label--disabled':
+                    item.count === 0 && !item.selected,
+                }"
               >
-                <input
-                  type="checkbox"
-                  :name="item.key"
-                  :id="item.key"
-                  @click="select(item)"
-                  :checked="item.selected"
-                  :disabled="item.count === 0"
-                  aria-label="Checkbox"
-                />
-                <span
-                  class="dropdown__checkbox-label"
-                  :class="{
-                    'dropdown__checkbox-label--disabled': item.count === 0,
-                  }"
-                >
-                  {{ item.label }}
-                  <span class="dropdown__checkbox-count"
-                    >({{ item.count }})</span
-                  >
-                </span>
-              </label>
-            </li>
-          </TransitionGroup>
-          <div class="dropdown__no-results" v-if="filteredOptions.length === 0">
+                {{ item.label }}
+                <span class="dropdown__checkbox-count">({{ item.count }})</span>
+              </span>
+            </label>
+          </li>
+          <li class="dropdown__no-results" v-if="filteredOptions.length === 0">
             <p>Ingen resultater</p>
-          </div>
+          </li>
         </ul>
       </div>
-    </TransitionGroup>
+    </Transition>
   </div>
 </template>
 
@@ -209,7 +275,7 @@ onUnmounted(() => {
       box-shadow: 0 0 0 4px #297f781a;
     }
 
-    &:focus{
+    &:focus {
       border: 1px solid var(--color-primary);
       box-shadow: 0 0 0 4px #297f781a;
       outline: none;
