@@ -9,8 +9,6 @@ import {
   watch,
 } from 'vue';
 
-import { filterAccessibleLabel } from '~/utils/filterAccessibleLabel';
-
 type SortingOption = {
   label: string;
   value: string;
@@ -73,7 +71,9 @@ const triggerLabel = computed(() =>
     : label.value,
 );
 const accessibleTriggerLabel = computed(() =>
-  filterAccessibleLabel(triggerLabel.value, props.language, label.value),
+  selectedOption.value?.label
+    ? `${label.value} ${selectedOption.value.label}`
+    : label.value,
 );
 const disabled = computed(() => props.isLoading || !options.value.length);
 const optionId = (index: number) => `${id}-option-${index}`;
