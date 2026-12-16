@@ -564,7 +564,6 @@ const currentUrl = computed(() => {
     padding-top: 48px;
 
     @media (min-width: 992px) {
-      margin-left: 12px;
       padding-top: 96px;
     }
   }
